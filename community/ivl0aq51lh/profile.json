@@ -3,27 +3,8 @@
  "name": "DucVM Test",
  "bio": "DucVM Test",
  "avatar": "",
- "beans": [
-  {
-   "id": "mx8pm6aqlkckk",
-   "ts": 1796372181602,
-   "date": "2026-12-04",
-   "name": "aaa",
-   "process": "",
-   "origin": "",
-   "roast": 3,
-   "roastText": "",
-   "price": 0,
-   "unit": "250g",
-   "photo": "",
-   "buyUrl": "",
-   "infoUrl": "",
-   "soldOut": false,
-   "brew": [],
-   "flavors": []
-  }
- ],
+ "beans": [],
  "createdAt": 1796371988096,
- "updatedAt": 1796372038690,
+ "updatedAt": 1796372083081,
  "kh": "a0eddc32975fc67eff438283c26dc8c5d5e4e4584f2c077757aafc1c0230c84f"
 }
