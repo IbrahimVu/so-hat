@@ -155,8 +155,6 @@ input,textarea{font:inherit;color:var(--ink)}
 @media (max-width:360px){ .grid{grid-template-columns:minmax(0,1fr)} }
 @media (prefers-reduced-motion:no-preference){ .sheet{animation:sl .2s ease-out} @keyframes sl{from{transform:translateX(30px);opacity:.6}to{transform:none;opacity:1}} }
 </style>
-</head>
-<body>
 <style>
 .nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
 .nav a{padding:7px 12px;border-radius:999px;font-weight:500;color:var(--muted);text-decoration:none;font-size:14px}
@@ -198,16 +196,22 @@ table.adm .num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 .ts-box{min-height:66px}
 @media (max-width:640px){ .nav{margin-left:0;width:100%} .nav a{flex:1;text-align:center;padding:7px 6px;font-size:13px} }
 </style>
+<link rel="stylesheet" href="account.css">
+<link rel="stylesheet" href="journal.css">
+</head>
+<body>
 <header class="bar"><div class="bar-in">
-  <a class="brand" href="#" style="color:inherit;text-decoration:none"><svg viewBox="0 0 12 16" aria-hidden="true"><ellipse cx="6" cy="8" rx="5" ry="7" fill="var(--r3)"/><path d="M6.2 1.5c-2.2 3 2.2 6.5-.2 13" stroke="var(--bg)" stroke-width="1.2" fill="none"/></svg>Sổ Hạt</a>
+  <a class="brand" href="#so-cua-toi" style="color:inherit;text-decoration:none"><svg viewBox="0 0 12 16" aria-hidden="true"><ellipse cx="6" cy="8" rx="5" ry="7" fill="var(--r3)"/><path d="M6.2 1.5c-2.2 3 2.2 6.5-.2 13" stroke="var(--bg)" stroke-width="1.2" fill="none"/></svg>Sổ Hạt</a>
   <nav class="nav" id="nav" aria-label="Điều hướng"></nav>
 </div></header>
 <main class="wrap" id="app"><p class="muted">Đang tải sổ hạt…</p></main>
 <div class="foot-links" id="foot"></div>
 <div id="sheetRoot"></div>
 <div id="overlay"></div>
+<script src="account.js"></script>
 <script>
 (() => {
+const ACC=window.SohatAccount;
 /* ================= config ================= */
 const FALLBACK_REPO="ibrahimvu/so-hat";
 function detectRepo(){
@@ -248,14 +252,14 @@ function popular(){
 }
 const SORTS={new:"Mới nhất",cheap:"Giá/100g: thấp → cao",dear:"Giá/100g: cao → thấp"};
 
-const S={route:{name:"owner"},token:null,edit:false,branch:"main",filter:"Tất cả",brew:"",sort:"new",del:null,delProfile:false};
+const S={route:{name:"owner"},token:null,edit:false,branch:"main",filter:"Tất cả",brew:"",sort:"new",query:"",del:null,delProfile:false};
 const OWNER={data:{profile:{},beans:[]},loaded:false,error:null};
 const COMM={index:null,loaded:false,error:null,adminIndex:null};
 const PROFILES=new Map(); // id -> {doc, error}
 const LOCAL=new Map();    // image path -> data URL saved this session
-let KEYS={}; try{ KEYS=JSON.parse(localStorage.getItem(KEYS_KEY)||"{}")||{}; }catch(e){ KEYS={}; }
+let KEYS={}; try{const saved=JSON.parse(localStorage.getItem(KEYS_KEY)||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))KEYS=Object.fromEntries(Object.entries(saved).filter(([id,key])=>/^[a-z0-9]{10}$/.test(id)&&typeof key==="string"&&/^[A-Za-z0-9_-]{20,128}$/.test(key)));}catch(e){}
 try{ const v=localStorage.getItem("sohat-sort"); if(v&&SORTS[v]) S.sort=v; }catch(e){}
-const saveKeys=()=>{ try{ localStorage.setItem(KEYS_KEY,JSON.stringify(KEYS)); }catch(e){} };
+const saveKeys=()=>{ try{ localStorage.setItem(KEYS_KEY,JSON.stringify(KEYS)); return true; }catch(e){return false;} };
 
 /* ================= helpers ================= */
 const $app=document.getElementById("app");
@@ -277,7 +281,10 @@ const beanSvg=`<svg viewBox="0 0 12 16" aria-hidden="true"><ellipse cx="6" cy="8
 const defAvatar="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#A97A4C"/><ellipse cx="20" cy="20" rx="8" ry="11" fill="#55341D"/><path d="M20.5 9.5c-3.5 4.5 3.5 10-.5 21" stroke="#A97A4C" stroke-width="1.6" fill="none"/></svg>');
 function toast(m,ms=3800){ const t=document.createElement("div"); t.className="toast"; t.setAttribute("role","status"); t.textContent=m; document.getElementById("overlay").appendChild(t); setTimeout(()=>t.remove(),ms); }
 function busy(text){ const ov=document.createElement("div"); ov.className="saving"; ov.innerHTML=`<div>${esc(text)}</div>`; document.body.appendChild(ov); return ()=>ov.remove(); }
-async function copy(text){ try{ await navigator.clipboard.writeText(text); toast("Đã sao chép."); }catch(e){ const i=document.querySelector(".keybox input"); if(i){ i.select(); } toast("Hãy chọn và sao chép thủ công."); } }
+async function copy(text){
+  try{await navigator.clipboard.writeText(text); toast("Đã sao chép link xem sổ.");}
+  catch{ F={kind:"copy"}; sheet("Sao chép link xem sổ",`<div class="field"><label class="lbl" for="copy-link">Link công khai</label><input id="copy-link" readonly value="${esc(text)}"></div><p class="help">Chọn và sao chép đường dẫn để chia sẻ sổ.</p>`,"Đóng"); document.getElementById("copy-link").select(); }
+}
 // A file committed a moment ago may not be on GitHub Pages yet: fall back to the repo's raw copy.
 document.addEventListener("error",e=>{ const im=e.target; if(im.tagName==="IMG"&&im.dataset.p&&!im.dataset.fb){ im.dataset.fb="1"; im.src=rawUrl(im.dataset.p); } },true);
 async function fetchJson(path){
@@ -290,7 +297,6 @@ function cleanUrl(v){ v=String(v||"").trim(); if(!v) return ""; if(!/^[a-z][a-z0
   try{ const u=new URL(v); if(!/^https?:$/.test(u.protocol)||!u.hostname.includes(".")) return null; return u.href.slice(0,500); }catch(e){ return null; } }
 const safeHref=v=>{ const u=cleanUrl(v); return u||""; };
 const hostOf=v=>{ try{ return new URL(v).hostname.replace(/^www\./,""); }catch(e){ return ""; } };
-const editLink=(id,key)=>`${location.origin}${location.pathname}#u/${id}/k/${key}`;
 
 /* ================= GitHub (owner) ================= */
 async function gh(path,opts={}){
@@ -333,19 +339,13 @@ function ghError(e){
 }
 
 /* ================= Worker (community) ================= */
-async function worker(method,path,body,key){
-  if(!CFG.workerUrl) throw Object.assign(new Error("no worker"),{code:"no_worker"});
-  const r=await fetch(CFG.workerUrl.replace(/\/$/,"")+path,{method,headers:{"Content-Type":"application/json",...(key?{"X-Edit-Key":key}:{})},body:body?JSON.stringify(body):undefined});
-  const j=await r.json().catch(()=>({}));
-  if(!r.ok) throw Object.assign(new Error(j.error||"http "+r.status),{code:j.error||"http",status:r.status});
-  return j;
-}
+async function worker(method,path,body){ return ACC.request(method,path,body); }
 function workerError(e){
+  if(["login_required","session_expired","not_owner","already_claimed","not_configured","rate_limited","server"].includes(e.code)){ toast(ACC.message(e),6000); return; }
   const map={captcha:"Hãy hoàn thành bước xác minh chống spam rồi thử lại.",bad_key:"Link sửa không đúng. Hãy mở lại đúng link sửa sổ của bạn.",no_key:"Thiếu link sửa sổ.",
     name_required:"Hãy nhập tên hiển thị.",too_large:"Dữ liệu gửi lên quá lớn. Thử ảnh nhỏ hơn.",image_too_large:"Ảnh quá lớn. Thử ảnh khác.",bad_image:"Ảnh không hợp lệ. Thử ảnh JPG hoặc PNG.",
     too_many_images:"Mỗi lần lưu tối đa 6 ảnh mới.",conflict:"Máy chủ đang bận. Thử lại sau vài giây.",not_found:"Không tìm thấy sổ này.",no_worker:"Tính năng tạo sổ chưa được bật.",origin:"Trang này chưa được phép gửi tới máy chủ."};
-  const extra={not_configured:"Máy chủ Worker chưa khai báo đủ biến GITHUB_TOKEN, PEPPER, REPO.",github:"Worker không ghi được vào GitHub. Kiểm tra token của Worker (quyền Contents: Read and write, còn hạn).",server:"Máy chủ Worker gặp lỗi. Xem mục Logs của Worker trên Cloudflare."};
-  toast(map[e.code]||extra[e.code]||(e.status?`Chưa lưu được (mã lỗi: ${e.code||e.status}).`:`Không kết nối được tới máy chủ Worker. Mở ${CFG.workerUrl} trong trình duyệt để xem báo cáo kiểm tra.`),6000);
+  toast(map[e.code]||"Chưa lưu được. Kiểm tra kết nối rồi thử lại.",6000);
 }
 
 /* ================= contexts: whose book is on screen ================= */
@@ -373,8 +373,7 @@ function ownerCtx(){
 }
 function commCtx(id){
   const entry=PROFILES.get(id), doc=entry&&entry.doc; if(!doc) return null;
-  const key=KEYS[id];
-  return { kind:"comm", id, key, data:{profile:{name:doc.name,bio:doc.bio,avatar:doc.avatar},beans:doc.beans||[]}, canEdit:!!key&&!!CFG.workerUrl, doc,
+  return { kind:"comm", id, data:{profile:{name:doc.name,bio:doc.bio,avatar:doc.avatar},beans:doc.beans||[]}, canEdit:ACC.owns(id)&&!!CFG.workerUrl, doc,
     async commit(next,pending,msg){
       const body={profile:{...next.profile},beans:JSON.parse(JSON.stringify(next.beans)),images:{}};
       for(const p of pending){
@@ -383,7 +382,7 @@ function commCtx(id){
       }
       const done=busy("Đang lưu…");
       try{
-        const res=await worker("PUT",`/profiles/${id}`,body,key);
+        const res=await worker("PUT",`/profiles/${id}`,body);
         const nd=res.profile;
         for(const p of pending){ const path=p.slot==="avatar"?nd.avatar:(nd.beans.find(b=>b.id===p.slot)||{}).photo; if(path) LOCAL.set(path,p.dataUrl); }
         PROFILES.set(id,{doc:nd}); patchIndex(nd); render(); toast(msg+". Mọi người thấy bản mới sau khoảng 1 phút.",5000); return true;
@@ -400,16 +399,22 @@ function currentCtx(){ const r=S.route; return r.name==="owner"?ownerCtx():r.nam
 
 /* ================= routing ================= */
 function parseHash(){
-  const h=decodeURIComponent(location.hash.replace(/^#\/?/,""));
+  let h; try{h=decodeURIComponent(location.hash.replace(/^#\/?/,""));}catch{return {name:"owner"};}
   let m;
-  if((m=h.match(/^u\/([a-z0-9]{10})\/k\/([A-Za-z0-9_-]{20,})$/))){ KEYS[m[1]]=m[2]; saveKeys(); history.replaceState(null,"",`#u/${m[1]}`); return {name:"profile",id:m[1],fromLink:true}; }
+  if((m=h.match(/^u\/([a-z0-9]{10})\/k\/([A-Za-z0-9_-]{20,})$/))){ KEYS[m[1]]=m[2]; if(saveKeys()) history.replaceState(null,"",`#u/${m[1]}`); return {name:"profile",id:m[1],fromLink:true}; }
   if((m=h.match(/^u\/([a-z0-9]{10})$/))) return {name:"profile",id:m[1]};
+  if(["so-cua-toi","tai-khoan","dang-nhap","dang-ky","khoi-phuc"].includes(h)) return {name:"account",mode:({"dang-nhap":"login","dang-ky":"register","khoi-phuc":"recover"})[h]||"hub"};
   if(h==="cong-dong") return {name:"community"};
   if(h==="tao-so") return {name:"create"};
   if(h==="quan-tri") return {name:"admin"};
   return {name:"owner"};
 }
-function go(){ S.route=parseHash(); S.filter="Tất cả"; S.brew=""; S.del=null; S.delProfile=false; closeSheet(); render(); ensureData(); window.scrollTo(0,0); }
+let pendingNavigation=null;
+function go(){
+  if(F?.saving){history.replaceState(null,"",S.routeHash||"#");return;}
+  if(sheetDirty()){pendingNavigation=location.hash;history.replaceState(null,"",S.routeHash||"#");closeSheet();return;}
+  S.route=parseHash(); S.routeHash=location.hash; delete $app.dataset.accountView; S.query=""; S.filter="Tất cả"; S.brew=""; S.del=null; S.delProfile=false; closeSheet(false,true); render(); ensureData(); window.scrollTo(0,0);
+}
 window.addEventListener("hashchange",go);
 async function ensureData(){
   const r=S.route;
@@ -431,7 +436,7 @@ async function loadIndex(){
 async function loadProfile(id){
   PROFILES.set(id,{loading:true}); render();
   try{
-    let d=S.edit?await ghJson(`community/${id}/profile.json`):await fetchJson(`community/${id}/profile.json`);
+    let d=ACC.owns(id)?(await worker("GET",`/profiles/${id}`)).profile:S.edit?await ghJson(`community/${id}/profile.json`):await fetchJson(`community/${id}/profile.json`);
     if(!d&&!S.edit){ try{ const r=await fetch(rawUrl(`community/${id}/profile.json`)+"?t="+Date.now()); if(r.ok) d=await r.json(); }catch(_){} }
     PROFILES.set(id,d?{doc:d}:{error:"Không tìm thấy sổ này. Nếu vừa tạo, đợi khoảng 1 phút rồi tải lại."});
   }catch(e){ PROFILES.set(id,{error:"Không tải được sổ này. Thử tải lại trang."}); }
@@ -474,10 +479,15 @@ function toolbar(list){
   const sort=list.length>1?`<label class="sortbox">Sắp xếp<select id="sortSel">${Object.entries(SORTS).map(([k,v])=>`<option value="${k}" ${S.sort===k?"selected":""}>${v}</option>`).join("")}</select></label>`:"";
   return chips||sort||brewSel?`<div class="toolbar">${chips}<div style="display:flex;gap:12px;flex-wrap:wrap;margin-left:auto">${brewSel}${sort}</div></div>`:"";
 }
+const searchKey=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").toLowerCase();
 function sorted(list){
-  const r=(S.filter==="Tất cả"?list.slice():list.filter(b=>b.process===S.filter)).filter(b=>!S.brew||tagList(b.brew).includes(S.brew));
+  const r=(S.filter==="Tất cả"?list.slice():list.filter(b=>b.process===S.filter)).filter(b=>!S.brew||tagList(b.brew).includes(S.brew)).filter(b=>!S.query.trim()||searchKey([b.name,b.origin,b.process,...tagList(b.brew),...tagList(b.flavors)].join(" ")).includes(searchKey(S.query.trim())));
   if(S.sort==="new") return r.sort(byDate);
   return r.sort((a,b)=>{ const x=per100(a),y=per100(b); if(x==null&&y==null) return byDate(a,b); if(x==null) return 1; if(y==null) return -1; return S.sort==="cheap"?x-y:y-x; });
+}
+function bookResults(ctx){
+  const list=sorted(ctx.data.beans), active=S.query.trim()||S.brew||S.filter!=="Tất cả";
+  return `<div class="results-summary"><span role="status">Đang hiển thị ${list.length} / ${ctx.data.beans.length} hạt</span>${active?`<button class="linkbtn" data-act="resetfilters">Xoá bộ lọc</button>`:""}</div>${list.length?`<div class="grid">${list.map(b=>card(b,ctx)).join("")}</div>`:`<div class="empty"><h3>Chưa tìm thấy hạt phù hợp</h3><p>Thử một từ khoá khác hoặc bỏ bớt bộ lọc.</p><button class="btn" data-act="resetfilters">Xoá bộ lọc</button></div>`}`;
 }
 function bookHtml(ctx,top=""){
   const p=ctx.data.profile, list=ctx.data.beans;
@@ -485,28 +495,29 @@ function bookHtml(ctx,top=""){
   const ps=list.map(per100).filter(x=>x!=null); const avg=ps.length?Math.round(ps.reduce((a,b)=>a+b,0)/ps.length/1000)*1000:0;
   const name=p.name||(ctx.canEdit?"Thêm tên của bạn":"Sổ hạt cà phê");
   const av=imgUrl(p.avatar);
-  return `${top}
-  <section class="prof">
+  return `<section class="prof">
     ${av?`<img class="avatar" src="${esc(av)}" data-p="${esc(p.avatar)}" alt="">`:`<img class="avatar" src="${defAvatar}" alt="">`}
-    <div style="min-width:0"><h1>${esc(name)}</h1>${p.bio?`<p>${esc(p.bio)}</p>`:(ctx.canEdit?`<p>Viết vài dòng về gu cà phê của bạn trong phần Sửa hồ sơ.</p>`:"")}</div>
-    ${ctx.canEdit?`<div class="acts"><button class="btn" data-act="prof">Sửa hồ sơ</button><button class="btn primary" data-act="new">+ Thêm hạt</button></div>`:""}
+    <div style="min-width:0"><span class="eyebrow">${ctx.canEdit?"SỔ CỦA TÔI":"MỖI LOẠI HẠT, MỘT TRẢI NGHIỆM"}</span><h1>${esc(name)}</h1>${p.bio?`<p>${esc(p.bio)}</p>`:(ctx.canEdit?`<p>Viết vài dòng về gu cà phê của bạn trong phần Sửa hồ sơ.</p>`:"")}</div>
+    ${ctx.canEdit?`<div class="acts"><button class="btn" data-act="prof">Sửa hồ sơ</button><button class="btn" data-act="share">Chia sẻ sổ</button><button class="btn primary" data-act="new">+ Thêm hạt</button></div>`:""}
   </section>
+  ${top}
   <div class="stats"><div><b>${list.length}</b><span>loại hạt đã thử</span></div><div><b>${origins}</b><span>vùng trồng</span></div><div><b style="font-family:var(--f-mono)">${avg?vnd(avg):"–"}</b><span>giá trung bình / 100g</span></div></div>
-  ${list.length?toolbar(list)+`<div class="grid">${sorted(list).map(b=>card(b,ctx)).join("")}</div>`
-    :`<div class="empty"><h3>Chưa có hạt nào</h3><p>${ctx.canEdit?"Chụp ảnh túi hạt, ghi tên, sơ chế, vùng trồng, độ rang và giá mua.":"Chủ sổ chưa đăng loại hạt nào."}</p>${ctx.canEdit?`<button class="btn primary" data-act="new">+ Thêm hạt</button>`:""}</div>`}`;
+  ${list.length?`<div class="searchbar"><label for="bean-search">Tìm trong sổ<input type="search" id="bean-search" value="${esc(S.query)}" placeholder="Tên hạt, vùng trồng, hương vị…" autocomplete="off"></label></div>`+toolbar(list)+`<section id="book-results" aria-label="Danh sách hạt">${bookResults(ctx)}</section>`
+    :`<div class="empty"><h3>Chưa có hạt nào</h3><p>${ctx.canEdit?"Chụp ảnh túi hạt, ghi tên, sơ chế, vùng trồng, độ rang và giá mua.":"Chủ sổ chưa đăng loại hạt nào."}</p>${ctx.canEdit?`<button class="btn primary" data-act="new">+ Thêm hạt</button>`:""}</div>`}${ctx.canEdit?`<div class="mobile-add"><button class="btn primary" data-act="new">+ Thêm hạt vào sổ</button></div>`:""}`;
 }
-function myBookId(){ return Object.keys(KEYS).find(id=>/^[a-z0-9]{10}$/.test(id)); }
+function myBookId(){ return ACC.account?.profileIds[0]; }
 function renderNav(){
   const r=S.route.name, mine=myBookId(), ownerName=OWNER.data.profile.name;
-  const items=[["#","owner",ownerName?ownerName.replace(/^Sổ hạt của\s+/i,"Sổ của "):"Sổ chủ trang"],["#cong-dong","community","Cộng đồng"]];
-  if(CFG.workerUrl) items.push(mine?[`#u/${mine}`,"mine","Sổ của tôi"]:["#tao-so","create","Tạo sổ của bạn"]);
+  const items=[["#so-cua-toi","account","Sổ của tôi"],["#cong-dong","community","Cộng đồng"],["#","owner",ownerName?ownerName.replace(/^Sổ hạt của\s+/i,"Sổ của "):"Sổ chủ trang"]];
   if(S.edit) items.push(["#quan-tri","admin","Quản trị"]);
-  const cur=r==="profile"&&S.route.id===mine?"mine":r;
+  const cur=r==="profile"&&ACC.owns(S.route.id)?"account":r;
   document.getElementById("nav").innerHTML=items.map(([h,k,t])=>`<a href="${h}" aria-current="${k===cur}">${esc(t)}</a>`).join("");
   document.getElementById("foot").innerHTML=S.edit?`<span>Đang đăng nhập quản trị</span><button class="linkbtn" data-act="logout">Thoát</button>`:`<button class="linkbtn" data-act="login">Chủ trang đăng nhập</button>`;
 }
 function render(){
+  const searching=document.activeElement?.id==="bean-search",selection=searching?[document.activeElement.selectionStart,document.activeElement.selectionEnd]:null;
   renderNav();
+  if(S.route.name==="create"&&F?.kind==="create"&&document.getElementById("createForm")) return;
   const r=S.route;
   if(r.name==="owner"){
     if(!OWNER.loaded){ $app.innerHTML=`<p class="muted">Đang tải sổ hạt…</p>`; return; }
@@ -514,14 +525,16 @@ function render(){
     document.title=OWNER.data.profile.name||"Sổ Hạt";
     $app.innerHTML=bookHtml(ownerCtx(), S.edit?`<p class="notice">Bạn đang chỉnh sửa sổ chính của trang.</p>`:"");
   }
+  else if(r.name==="account") ACC.mount($app,r.mode);
   else if(r.name==="community") renderCommunity();
   else if(r.name==="profile") renderProfile();
   else if(r.name==="create") renderCreate();
   else if(r.name==="admin") renderAdmin();
+  if(searching){const input=document.getElementById("bean-search");if(input){input.focus({preventScroll:true});input.setSelectionRange(...selection);}}
 }
 function renderCommunity(){
   document.title="Cộng đồng · Sổ Hạt";
-  const head=`<div class="pgh"><h1>Cộng đồng</h1><p>Sổ hạt của những người yêu cà phê khác. Ai cũng có thể tạo sổ riêng, không cần tài khoản.</p></div>`;
+  const head=`<div class="pgh"><h1>Cộng đồng</h1><p>Khám phá gu cà phê của mọi người. Tạo tài khoản để bắt đầu sổ riêng của bạn.</p></div>`;
   const cta=CFG.workerUrl?(myBookId()?`<p style="margin:0 0 18px"><a class="btn" href="#u/${myBookId()}">Mở sổ của tôi</a></p>`:`<p style="margin:0 0 18px"><a class="btn primary" href="#tao-so">+ Tạo sổ của bạn</a></p>`):"";
   if(!COMM.loaded){ $app.innerHTML=head+`<p class="muted">Đang tải…</p>`; return; }
   if(COMM.error){ $app.innerHTML=head+`<div class="empty"><p>${esc(COMM.error)}</p></div>`; return; }
@@ -532,37 +545,34 @@ function renderCommunity(){
 }
 function renderProfile(){
   const id=S.route.id, e=PROFILES.get(id);
-  if(!e||e.loading){ $app.innerHTML=`<p class="muted">Đang tải sổ…</p>`; return; }
-  if(e.error){ $app.innerHTML=`<div class="empty"><h3>Chưa mở được sổ</h3><p>${esc(e.error)}</p><a class="btn" href="#cong-dong">Về Cộng đồng</a></div>`; return; }
+  if(KEYS[id]&&!ACC.owns(id)){ ACC.mount($app,"migrate",{id,key:KEYS[id]}); return; }
+  if(!e||e.loading){ $app.innerHTML=`<p class="muted" role="status">Đang tải sổ…</p>`; return; }
+  if(e.error){ $app.innerHTML=`<div class="empty"><h3>Chưa mở được sổ</h3><p>${esc(e.error)}</p><button class="btn" data-act="retryprofile">Thử lại</button><a class="btn" href="#so-cua-toi">Về Sổ của tôi</a></div>`; return; }
   const ctx=commCtx(id); document.title=(ctx.data.profile.name||"Sổ hạt")+" · Sổ Hạt";
-  let top="";
+  let settings="";
   if(ctx.canEdit){
-    top=`<div class="panel"><h3>Đây là sổ của bạn</h3>
-      <p class="help" style="margin:0">Giữ link dưới đây để sửa sổ trên máy khác. Ai có link này đều sửa được sổ, nên đừng chia sẻ công khai. Để khoe sổ với bạn bè, gửi link thường: <b>${esc(location.origin+location.pathname+"#u/"+id)}</b></p>
-      <div class="keybox"><input readonly value="${esc(editLink(id,ctx.key))}" aria-label="Link sửa sổ"><button class="btn sm" data-act="copykey">Sao chép link sửa</button></div>
-      <div class="acts2">${S.delProfile?`<span style="font-size:13px;align-self:center">Xoá toàn bộ sổ và ảnh? Không khôi phục được.</span><button class="btn sm primary" data-act="delprofile">Xoá sổ</button><button class="btn sm" data-act="nodelprofile">Giữ lại</button>`:`<button class="btn sm ghost" data-act="askdelprofile">Xoá sổ của tôi</button>`}</div></div>`;
-  } else if(S.edit){
-    top=`<p class="notice">Bạn đang xem với quyền quản trị. Có thể xoá sổ này trong trang Quản trị.</p>`;
-  }
-  $app.innerHTML=bookHtml(ctx,top);
+    settings=`<details class="book-settings" ${S.delProfile?"open":""}><summary>Cài đặt sổ</summary><div class="settings-body"><p class="help">Sổ này được quản lý bởi tài khoản <b>${esc(ACC.account.username)}</b>. <a href="#tai-khoan">Quản lý tài khoản</a></p>
+      <div class="acts2">${S.delProfile?`<p>Xoá toàn bộ sổ và ảnh? Thao tác này không thể khôi phục.</p><button class="btn primary" data-act="delprofile">Xác nhận xoá sổ</button><button class="btn" data-act="nodelprofile">Giữ lại sổ</button>`:`<button class="btn ghost" data-act="askdelprofile">Xoá sổ này</button>`}</div></div></details>`;
+  } else if(S.edit) settings=`<p class="notice">Bạn đang xem với quyền quản trị. Có thể xoá sổ này trong trang Quản trị.</p>`;
+  $app.innerHTML=bookHtml(ctx,settings);
 }
 let tsToken="", tsWidget=null;
 function renderCreate(){
   document.title="Tạo sổ · Sổ Hạt";
   if(!CFG.workerUrl){ $app.innerHTML=`<div class="empty"><h3>Chưa mở tính năng tạo sổ</h3><p>Chủ trang chưa bật tính năng này.</p></div>`; return; }
-  const mine=myBookId();
-  if(mine){ $app.innerHTML=`<div class="empty"><h3>Bạn đã có sổ trên trình duyệt này</h3><p>Mỗi trình duyệt giữ link sửa của sổ bạn đã tạo.</p><a class="btn primary" href="#u/${mine}">Mở sổ của tôi</a></div>`; return; }
-  $app.innerHTML=`<div class="pgh"><h1>Tạo sổ hạt của bạn</h1><p>Không cần tài khoản. Sau khi tạo, bạn nhận một link sửa riêng để quay lại thêm hạt bất cứ lúc nào. Sổ của bạn hiện công khai ở mục Cộng đồng.</p></div>
+  if(!ACC.account){ $app.innerHTML=`<div class="empty"><span class="eyebrow">BẮT ĐẦU SỔ CỦA BẠN</span><h3>Đăng nhập để tạo sổ</h3><p>Dùng ID và mật khẩu để quản lý sổ trên mọi thiết bị.</p><a class="btn primary" href="#dang-ky">Tạo tài khoản</a><a class="btn" href="#dang-nhap">Tôi đã có tài khoản</a></div>`; return; }
+  $app.innerHTML=`<div class="pgh"><span class="eyebrow">GHI LẠI GU CÀ PHÊ CỦA BẠN</span><h1>Tạo sổ hạt của bạn</h1><p>Sổ sẽ gắn với tài khoản của bạn. Mọi người có thể xem sổ ở mục Cộng đồng; chỉ bạn mới chỉnh sửa được.</p></div>
   <form class="formcard" id="createForm">
-    <div class="field"><span class="lbl">Ảnh đại diện (tuỳ chọn)</span><label class="drop round" id="cav" for="cav-file">Chọn ảnh</label><input type="file" id="cav-file" accept="image/*" hidden></div>
+    <div class="field"><span class="lbl">Ảnh đại diện (tuỳ chọn)</span><label class="drop round" id="cav" for="cav-file">Chọn ảnh</label><input type="file" id="cav-file" accept="image/*" class="file-input"></div>
     <div class="field"><label class="lbl" for="c-name">Tên hiển thị</label><input id="c-name" required maxlength="60" placeholder="Ví dụ: Minh – mê pour-over"></div>
     <div class="field"><label class="lbl" for="c-bio">Giới thiệu (tuỳ chọn)</label><textarea id="c-bio" maxlength="600" placeholder="Gu cà phê của bạn, bạn hay pha thế nào…"></textarea></div>
     ${CFG.turnstileSiteKey?`<div class="ts-box" id="ts"></div>`:""}
     <div><button type="submit" class="btn primary">Tạo sổ</button></div>
   </form>`;
-  F={kind:"create",pic:null,picNew:null,busy:false};
+  let requestId;try{requestId=sessionStorage.getItem("sohat-create-"+ACC.account.id);}catch{} requestId=requestId||crypto.randomUUID();try{sessionStorage.setItem("sohat-create-"+ACC.account.id,requestId);}catch{}
+  F={kind:"create",pic:null,picNew:null,busy:false,requestId};
   const draw=()=>{ const d=document.getElementById("cav"); if(d) d.innerHTML=F&&F.pic?`<img src="${esc(F.pic)}" alt="">`:F&&F.busy?"Đang nén…":"Chọn ảnh"; };
-  wireDrop("cav",async f=>{ F.busy=true; draw(); try{ F.picNew=await compress(f,[480,360],120000); F.pic=F.picNew; }catch(e){ toast("Không đọc được ảnh này."); } F.busy=false; draw(); });
+  wireDrop("cav",async f=>{const form=F;form.busy=true;draw();try{const pic=await compress(f,[480,360],120000);if(F===form){form.picNew=pic;form.pic=pic;}}catch(e){if(F===form)toast("Không đọc được ảnh này.");}finally{if(F===form){form.busy=false;draw();}}});
   if(CFG.turnstileSiteKey) mountTurnstile();
 }
 function mountTurnstile(){
@@ -604,13 +614,41 @@ function wireDrop(id,onFile){
 }
 
 /* ================= sheets ================= */
-let F=null;
-function sheet(title,inner,submit){
-  document.getElementById("sheetRoot").innerHTML=`<div class="scrim" data-act="close"></div>
-  <form class="sheet" id="f" aria-label="${esc(title)}"><div class="sheet-h"><h2>${esc(title)}</h2><button type="button" class="btn ghost sm" data-act="close" style="margin-left:auto">Đóng</button></div>
-  <div class="sheet-b">${inner}</div><div class="sheet-f"><button type="button" class="btn" data-act="close">Huỷ</button><button type="submit" class="btn primary">${esc(submit)}</button></div></form>`;
+let F=null, sheetReturnFocus=null;
+function formSnapshot(){
+  const form=document.getElementById("f"); if(!form||!F) return "";
+  return JSON.stringify({values:[...form.querySelectorAll("input,textarea")].map(el=>el.type==="checkbox"?el.checked:el.type==="file"?"":el.value),process:F.process,unit:F.unit,roast:F.roast,roastText:F.roastText,brew:F.brew,flavors:F.flavors,pic:F.pic});
 }
-function closeSheet(keepCreate){ document.getElementById("sheetRoot").innerHTML=""; if(!(keepCreate&&F&&F.kind==="create")) F=null; }
+function sheetDirty(){return !!(F&&["bean","prof"].includes(F.kind)&&F.baseline&&F.baseline!==formSnapshot());}
+function sheet(title,inner,submit){
+  sheetReturnFocus=document.activeElement;
+  document.getElementById("sheetRoot").innerHTML=`<div class="scrim" data-act="close"></div>
+  <form class="sheet" id="f" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><h2>${esc(title)}</h2><button type="button" class="btn ghost sm" data-act="close" style="margin-left:auto">Đóng</button></div>
+  <div class="sheet-b">${inner}</div><div class="sheet-f"><button type="button" class="btn" data-act="close">Huỷ</button><button type="submit" class="btn primary">${esc(submit)}</button></div></form>`;
+  document.querySelectorAll(".bar,#app,#foot").forEach(el=>el.inert=true); document.body.style.overflow="hidden";
+  queueMicrotask(()=>{if(F){F.baseline=formSnapshot();document.querySelector('#f input:not([type="file"]),#f button')?.focus();}});
+}
+function closeSheet(keepCreate=false,force=false){
+  if(!force&&F?.saving) return false;
+  if(!force&&sheetDirty()){
+    if(!document.getElementById("discard-prompt")){
+      const prompt=document.createElement("div");prompt.id="discard-prompt";prompt.className="discard-prompt";prompt.setAttribute("role","alert");
+      prompt.innerHTML=`<p>Bạn có thay đổi chưa lưu. Bỏ những thay đổi này?</p><div class="acts2"><button type="button" class="btn primary" data-act="keepediting">Tiếp tục chỉnh sửa</button><button type="button" class="btn" data-act="discard">Bỏ thay đổi</button></div>`;
+      document.getElementById("f").prepend(prompt);prompt.querySelector("button").focus();
+    } return false;
+  }
+  document.getElementById("sheetRoot").innerHTML="";
+  document.querySelectorAll(".bar,#app,#foot").forEach(el=>el.inert=false);document.body.style.overflow="";
+  if(!(keepCreate&&F&&F.kind==="create")) F=null;
+  if(sheetReturnFocus?.isConnected) sheetReturnFocus.focus();else if(sheetReturnFocus?.dataset.act){const old=sheetReturnFocus.dataset;[...document.querySelectorAll("[data-act]")].find(el=>el.dataset.act===old.act&&el.dataset.id===old.id)?.focus();}sheetReturnFocus=null;
+  return true;
+}
+async function saveForm(ctx,...args){
+  const form=F,button=document.querySelector('#f [type="submit"]'), label=button.textContent;
+  form.saving=true;button.disabled=true;button.textContent="Đang lưu…";
+  try{if(await ctx.commit(...args)) closeSheet(false,true);}
+  finally{if(F===form){form.saving=false;button.disabled=false;button.textContent=label;}}
+}
 function openLogin(){
   F={kind:"login"};
   sheet("Chủ trang đăng nhập",`
@@ -634,24 +672,28 @@ function openBean(b){
   if(F.process) F.process=snap(F.process,PROC); if(F.unit) F.unit=snap(F.unit,UNITL); if(F.roastText) F.roastText=snap(F.roastText,RTX);
   F.brew=[...new Set(F.brew.map(v=>snap(v,BRW)))]; F.flavors=[...new Set(F.flavors.map(v=>snap(v,FLV)))];
   const cProc=F.process&&!PROC.includes(F.process), cUnit=!UNITL.includes(F.unit), cRoast=F.roastText&&!RTX.includes(F.roastText);
-  sheet(F.id?"Sửa hạt":"Thêm hạt",`
-    <div class="field"><span class="lbl">Hình ảnh</span><label class="drop" id="drop" for="drop-file"></label><input type="file" id="drop-file" accept="image/*" hidden></div>
+  sheet(F.id?"Sửa hạt":"Thêm hạt",`<p class="form-intro">Chỉ cần tên hạt để bắt đầu. Bạn có thể bổ sung thông tin bất cứ lúc nào.</p>
     <div class="row2">
       <div class="field"><label class="lbl" for="f-name">Tên hạt</label><input id="f-name" required maxlength="100" value="${esc(F.name)}" placeholder="Arabica Cầu Đất, Ethiopia Guji…"></div>
-      <div class="field"><label class="lbl" for="f-date">Ngày</label><input id="f-date" type="date" required value="${esc(F.date)}"></div>
+      <div class="field"><label class="lbl" for="f-date">Ngày ghi sổ</label><input id="f-date" type="date" required value="${esc(F.date)}"></div>
     </div>
-    <div class="field"><span class="lbl">Sơ chế</span><div class="unitrow" role="group" aria-label="Sơ chế">${PROC.map(v=>chip("process",v,F.process===v)).join("")}<input id="f-proc" maxlength="80" placeholder="Khác: Carbonic…" aria-label="Kiểu sơ chế khác" value="${cProc?esc(F.process):""}" class="${cProc?"on":""}" style="width:150px"></div></div>
     <div class="field"><label class="lbl" for="f-origin">Vùng trồng</label><input id="f-origin" list="dl-o" maxlength="80" value="${esc(F.origin)}" placeholder="Cầu Đất, Đà Lạt"><datalist id="dl-o">${ORG.map(o=>`<option value="${esc(o)}">`).join("")}</datalist></div>
+    <div class="field"><span class="lbl">Hình ảnh</span><label class="drop" id="drop" for="drop-file"></label><input type="file" id="drop-file" accept="image/*" class="file-input"></div>
+    <div class="field"><label class="lbl" for="f-price">Giá mua</label><div class="pricebox"><input id="f-price" inputmode="numeric" maxlength="13" value="${F.price?Number(F.price).toLocaleString("vi-VN"):""}" placeholder="180.000"><span>₫</span></div>
+      <div class="unitrow" role="group" aria-label="Khối lượng">${UNITL.map(v=>chip("unit",v,F.unit===v)).join("")}<input id="f-unit" maxlength="10" placeholder="Khác: 300g" aria-label="Khối lượng khác" value="${cUnit?esc(F.unit||""):""}" class="${cUnit?"on":""}"></div></div>
+    <details class="form-group" ${F.id&&(F.process||F.roastText)?"open":""}><summary>Sơ chế và độ rang</summary><div class="group-fields">
+    <div class="field"><span class="lbl">Sơ chế</span><div class="unitrow" role="group" aria-label="Sơ chế">${PROC.map(v=>chip("process",v,F.process===v)).join("")}<input id="f-proc" maxlength="80" placeholder="Khác: Carbonic…" aria-label="Kiểu sơ chế khác" value="${cProc?esc(F.process):""}" class="${cProc?"on":""}" style="width:150px"></div></div>
     <div class="field"><span class="lbl">Ngưỡng rang</span><div class="roastpick" role="group">${ROASTS.map((r,i)=>`<button type="button" data-chip="roast" data-v="${i+1}" aria-pressed="${!F.roastText&&+F.roast===i+1}"><i style="background:var(--r${i+1})"></i><span>${r}</span></button>`).join("")}</div>
       <div class="unitrow" role="group" aria-label="Ngưỡng rang khác">${RTX.map(v=>chip("roastText",v,F.roastText===v)).join("")}<input id="f-roast" maxlength="40" placeholder="Khác: Medium-light, Omni, Agtron 65…" aria-label="Ngưỡng rang khác" value="${cRoast?esc(F.roastText):""}" class="${cRoast?"on":""}" style="flex:1 1 220px;max-width:320px"></div></div>
+    </div></details><details class="form-group" ${F.id&&(F.brew.length||F.flavors.length)?"open":""}><summary>Hương vị và cách pha</summary><div class="group-fields">
     <div class="field"><span class="lbl">Phù hợp pha (chọn nhiều)</span><div class="unitrow" role="group" aria-label="Phù hợp pha">${[...BRW,...F.brew.filter(v=>!BRW.includes(v))].map(v=>`<button type="button" class="chip" data-chip="brew" data-multi="1" data-v="${esc(v)}" aria-pressed="${F.brew.includes(v)}">${esc(v)}</button>`).join("")}<input id="f-brew-x" class="tagadd" maxlength="60" placeholder="Khác: Syphon, Clever…" aria-label="Kiểu pha khác"></div></div>
     <div class="field"><span class="lbl">Hương vị (chọn nhiều)</span><div class="unitrow" role="group" aria-label="Hương vị">${[...FLV,...F.flavors.filter(v=>!FLV.includes(v))].map(v=>`<button type="button" class="chip" data-chip="flavors" data-multi="1" data-v="${esc(v)}" aria-pressed="${F.flavors.includes(v)}">${esc(v)}</button>`).join("")}<input id="f-flav-x" class="tagadd" maxlength="80" placeholder="Thêm vị: Vải, Nho, Quế…" aria-label="Hương vị khác"></div></div>
-    <div class="field"><label class="lbl" for="f-price">Giá bán</label><div class="pricebox"><input id="f-price" inputmode="numeric" maxlength="13" value="${F.price?Number(F.price).toLocaleString("vi-VN"):""}" placeholder="180.000"><span>₫</span></div>
-      <div class="unitrow" role="group" aria-label="Khối lượng">${UNITL.map(v=>chip("unit",v,F.unit===v)).join("")}<input id="f-unit" maxlength="10" placeholder="Khác: 300g" aria-label="Khối lượng khác" value="${cUnit?esc(F.unit||""):""}" class="${cUnit?"on":""}"></div></div>
+    </div></details><details class="form-group" ${F.id&&(F.buyUrl||F.infoUrl||F.soldOut)?"open":""}><summary>Nơi mua và thông tin thêm</summary><div class="group-fields">
     <div class="field"><label class="lbl" for="f-buy">Link mua (tuỳ chọn)</label><div class="buyrow"><input id="f-buy" inputmode="url" autocomplete="off" maxlength="500" value="${esc(F.buyUrl||"")}" placeholder="Shopee, website quán rang, trang Facebook…"><label class="chk"><input type="checkbox" id="f-out" ${F.soldOut?"checked":""}> Hết hàng</label></div></div>
-    <div class="field"><label class="lbl" for="f-info">Link thông tin sản phẩm (tuỳ chọn)</label><input id="f-info" inputmode="url" autocomplete="off" maxlength="500" value="${esc(F.infoUrl||"")}" placeholder="Trang giới thiệu hạt, bài review…"></div>`,
-    F.id?"Lưu":"Đăng hạt");
-  drawDrop(); wireDrop("drop",async f=>{ F.busy=true; drawDrop(); try{ F.picNew=await compress(f,[1600,1280,1080,900],700000); F.pic=F.picNew; }catch(e){ toast("Không đọc được ảnh này. Thử ảnh JPG hoặc PNG."); } F.busy=false; drawDrop(); });
+    <div class="field"><label class="lbl" for="f-info">Link thông tin sản phẩm (tuỳ chọn)</label><input id="f-info" inputmode="url" autocomplete="off" maxlength="500" value="${esc(F.infoUrl||"")}" placeholder="Trang giới thiệu hạt, bài review…"></div>
+    </div></details>`,
+    F.id?"Lưu thay đổi":"Lưu hạt");
+  drawDrop(); wireDrop("drop",async f=>{const form=F;form.busy=true;drawDrop();try{const pic=await compress(f,[1600,1280,1080,900],700000);if(F===form){form.picNew=pic;form.pic=pic;}}catch(e){if(F===form)toast("Không đọc được ảnh này. Thử ảnh JPG hoặc PNG.");}finally{if(F===form){form.busy=false;drawDrop();}}});
   const pr=document.getElementById("f-price"); pr.addEventListener("input",()=>{ const n=pr.value.replace(/\D/g,"").slice(0,10); pr.value=n?Number(n).toLocaleString("vi-VN"):""; });
   const free=(id,key,group)=>{ const el=document.getElementById(id); el.addEventListener("input",()=>{ const v=el.value.trim(); el.classList.toggle("on",!!v); F[key]=v; if(v||group==="roast") document.querySelectorAll(`[data-chip="${group}"]`).forEach(b=>b.setAttribute("aria-pressed",String(group==="roast"&&!v&&+b.dataset.v===+F.roast))); }); };
   free("f-roast","roastText","roast"); document.getElementById("f-roast").addEventListener("input",()=>document.querySelectorAll('[data-chip="roastText"]').forEach(b=>b.setAttribute("aria-pressed","false"))); free("f-proc","process","process"); free("f-unit","unit","unit");
@@ -663,15 +705,16 @@ function drawDrop(){ const d=document.getElementById("drop"); if(!d||!F) return;
 function openProfileSheet(ctx){
   const p=ctx.data.profile; F={kind:"prof",pic:imgUrl(p.avatar)||null,picNew:null,busy:false};
   sheet("Sửa hồ sơ",`
-    <div class="field"><span class="lbl">Ảnh đại diện</span><label class="drop round" id="av" for="av-file"></label><input type="file" id="av-file" accept="image/*" hidden></div>
+    <div class="field"><span class="lbl">Ảnh đại diện</span><label class="drop round" id="av" for="av-file"></label><input type="file" id="av-file" accept="image/*" class="file-input"></div>
     <div class="field"><label class="lbl" for="p-name">Tên hiển thị</label><input id="p-name" maxlength="60" ${ctx.kind==="comm"?"required":""} value="${esc(p.name||"")}" placeholder="Tên của bạn"></div>
     <div class="field"><label class="lbl" for="p-bio">Giới thiệu</label><textarea id="p-bio" maxlength="600" placeholder="Ví dụ: Mê hạt Natural và Anaerobic, pha pour-over mỗi sáng.">${esc(p.bio||"")}</textarea></div>`,"Lưu hồ sơ");
   const draw=()=>{ const d=document.getElementById("av"); if(d) d.innerHTML=F.pic?`<img src="${esc(F.pic)}" alt="">`:F.busy?"Đang nén…":"Chọn ảnh"; };
-  draw(); wireDrop("av",async f=>{ F.busy=true; draw(); try{ F.picNew=await compress(f,[480,360],120000); F.pic=F.picNew; }catch(e){ toast("Không đọc được ảnh này."); } F.busy=false; draw(); });
+  draw(); wireDrop("av",async f=>{const form=F;form.busy=true;draw();try{const pic=await compress(f,[480,360],120000);if(F===form){form.picNew=pic;form.pic=pic;}}catch(e){if(F===form)toast("Không đọc được ảnh này.");}finally{if(F===form){form.busy=false;draw();}}});
 }
 function logout(){ S.edit=false; S.token=null; try{ localStorage.removeItem(TOKEN_KEY); }catch(e){} OWNER.loaded=false; ensureData(); render(); }
 
 /* ================= events ================= */
+document.addEventListener("input",e=>{if(e.target.id==="bean-search"){S.query=e.target.value; const ctx=currentCtx(), root=document.getElementById("book-results"); if(ctx&&root) root.innerHTML=bookResults(ctx);}});
 document.addEventListener("change",e=>{ if(e.target.id==="brewSel"){ S.brew=e.target.value; render(); return; } if(e.target.id==="sortSel"){ S.sort=e.target.value; try{localStorage.setItem("sohat-sort",S.sort)}catch(_){} render(); } });
 document.addEventListener("click",async ev=>{
   const c=ev.target.closest("[data-chip]");
@@ -685,11 +728,15 @@ document.addEventListener("click",async ev=>{
   const a=ev.target.closest("[data-act]"); if(!a) return; const act=a.dataset.act;
   const ctx=currentCtx();
   if(act==="filter"){ S.filter=a.dataset.v; render(); }
+  else if(act==="resetfilters"){ S.query=""; S.filter="Tất cả"; S.brew=""; render(); }
+  else if(act==="retryprofile"){ PROFILES.delete(S.route.id); ensureData(); }
+  else if(act==="share"){ copy(location.origin+location.pathname+(ctx.kind==="comm"?"#u/"+ctx.id:"")); }
   else if(act==="zoom"){ const im=a.querySelector("img"); if(!im) return; const o=document.createElement("div"); o.className="lightbox"; o.innerHTML=`<img src="${esc(im.currentSrc||im.src)}" alt="">`; o.onclick=()=>o.remove(); document.getElementById("overlay").appendChild(o); }
   else if(act==="login") openLogin();
   else if(act==="logout"){ logout(); toast("Đã thoát quản trị trên trình duyệt này."); }
   else if(act==="close") closeSheet();
-  else if(act==="copykey"){ const i=a.parentElement.querySelector("input"); copy(i.value); }
+  else if(act==="keepediting"){document.getElementById("discard-prompt")?.remove();pendingNavigation=null;document.querySelector('#f input:not([type="file"])')?.focus();}
+  else if(act==="discard"){const target=pendingNavigation;pendingNavigation=null;closeSheet(false,true);if(target!=null)location.hash=target;}
   else if(act==="nodel"){ S.del=null; render(); }
   else if(act==="reloadadmin") loadAdmin();
   else if(act==="admask"){ S.del="p:"+a.dataset.id; render(); }
@@ -698,8 +745,8 @@ document.addEventListener("click",async ev=>{
   else if(act==="nodelprofile"){ S.delProfile=false; render(); }
   else if(act==="delprofile"&&ctx&&ctx.kind==="comm"&&ctx.canEdit){
     const done=busy("Đang xoá sổ…");
-    try{ await worker("DELETE",`/profiles/${ctx.id}`,null,ctx.key); delete KEYS[ctx.id]; saveKeys(); PROFILES.delete(ctx.id);
-      if(COMM.index) COMM.index.profiles=COMM.index.profiles.filter(p=>p.id!==ctx.id); toast("Đã xoá sổ của bạn."); location.hash="#cong-dong"; }
+    try{ await worker("DELETE",`/profiles/${ctx.id}`,null); delete KEYS[ctx.id]; saveKeys(); PROFILES.delete(ctx.id); await ACC.refresh();
+      if(COMM.index) COMM.index.profiles=COMM.index.profiles.filter(p=>p.id!==ctx.id); toast("Đã xoá sổ của bạn."); location.hash="#so-cua-toi"; }
     catch(e){ workerError(e); } finally{ done(); }
   }
   else if(!ctx||!ctx.canEdit) return;
@@ -726,9 +773,18 @@ async function adminDelete(id){
     render(); toast("Đã xoá sổ. Trang công khai cập nhật sau khoảng 1 phút.",5000);
   }catch(e){ ghError(e); render(); } finally{ done(); }
 }
-document.addEventListener("keydown",e=>{ if(e.key!=="Escape") return; const lb=document.querySelector(".lightbox"); if(lb) lb.remove(); else if(F&&F.kind!=="create") closeSheet(); });
+window.addEventListener("beforeunload",e=>{if(sheetDirty()||F?.saving){e.preventDefault();e.returnValue="";}});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){const lb=document.querySelector(".lightbox");if(lb)lb.remove();else if(F&&F.kind!=="create")closeSheet();return;}
+  const form=document.getElementById("f");if(e.key!=="Tab"||!form)return;
+  const items=[...form.querySelectorAll('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),a[href],summary')].filter(el=>el.getClientRects().length);
+  const first=items[0],last=items[items.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+});
 document.addEventListener("submit",async ev=>{
-  ev.preventDefault(); if(!F) return;
+  if(!ev.target.matches("#f,#createForm")) return;
+  ev.preventDefault(); if(!F||F.saving) return;
+  if(F.kind==="copy"){closeSheet(false,true);return;}
   if(F.kind==="login"){
     const tok=document.getElementById("l-token").value.trim(), err=document.getElementById("l-err"), btn=ev.target.querySelector('[type="submit"]');
     if(!tok) return; btn.disabled=true; btn.textContent="Đang kiểm tra…"; err.hidden=true;
@@ -741,17 +797,18 @@ document.addEventListener("submit",async ev=>{
     const name=document.getElementById("c-name").value.trim(); if(!name){ toast("Hãy nhập tên hiển thị."); return; }
     if(F.busy){ toast("Đợi ảnh nén xong nhé."); return; }
     if(CFG.turnstileSiteKey&&!tsToken){ toast("Hãy hoàn thành bước xác minh chống spam."); return; }
-    const body={profile:{name,bio:document.getElementById("c-bio").value.trim(),avatar:F.picNew?"new:avatar":""},beans:[],images:F.picNew?{avatar:F.picNew}:{},turnstile:tsToken};
+    const body={requestId:F.requestId,profile:{name,bio:document.getElementById("c-bio").value.trim(),avatar:F.picNew?"new:avatar":""},beans:[],images:F.picNew?{avatar:F.picNew}:{},turnstile:tsToken};
+    F.saving=true;
     const done=busy("Đang tạo sổ…");
     try{
       const res=await worker("POST","/profiles",body);
-      KEYS[res.id]=res.key; saveKeys();
+      await ACC.refresh();
       if(F.picNew&&res.profile.avatar) LOCAL.set(res.profile.avatar,F.picNew);
-      PROFILES.set(res.id,{doc:res.profile}); patchIndex(res.profile); F=null;
+      PROFILES.set(res.id,{doc:res.profile}); patchIndex(res.profile); try{sessionStorage.removeItem("sohat-create-"+ACC.account.id);}catch{} F=null;
       location.hash=`#u/${res.id}`;
-      toast("Đã tạo sổ. Hãy sao chép và cất link sửa để dùng trên máy khác.",6000);
+      toast("Đã tạo sổ. Thêm loại hạt đầu tiên của bạn nhé.",5000);
     }catch(e){ workerError(e); if(window.turnstile&&tsWidget!=null){ window.turnstile.reset(tsWidget); tsToken=""; } }
-    finally{ done(); }
+    finally{ if(F?.kind==="create")F.saving=false; done(); }
     return;
   }
   const ctx=currentCtx(); if(!ctx||!ctx.canEdit) return;
@@ -761,7 +818,7 @@ document.addEventListener("submit",async ev=>{
     const pending=[]; let avatar=ctx.data.profile.avatar||"";
     if(F.picNew) pending.push({slot:"avatar",dataUrl:F.picNew}); else if(!F.pic) avatar="";
     const next={...ctx.data,profile:{name,bio:document.getElementById("p-bio").value.trim(),avatar}};
-    if(await ctx.commit(next,pending,"Đã lưu hồ sơ","Cập nhật hồ sơ")) closeSheet();
+    await saveForm(ctx,next,pending,"Đã lưu hồ sơ","Cập nhật hồ sơ");
     return;
   }
   const name=document.getElementById("f-name").value.trim(); if(!name){ toast("Hãy nhập tên hạt."); return; }
@@ -777,17 +834,21 @@ document.addEventListener("submit",async ev=>{
     brew:[...new Set([...F.brew,...splitTags(document.getElementById("f-brew-x").value)])].slice(0,10).map(x=>x.slice(0,24)),
     flavors:[...new Set([...F.flavors,...splitTags(document.getElementById("f-flav-x").value)])].slice(0,15).map(x=>x.slice(0,30)) };
   const beans=[...ctx.data.beans], i=beans.findIndex(x=>x.id===id); if(i>=0) beans[i]=bean; else beans.push(bean);
-  if(await ctx.commit({...ctx.data,beans},pending,i>=0?"Đã lưu thay đổi":"Đã đăng hạt",(i>=0?"Sửa hạt: ":"Thêm hạt: ")+name)) closeSheet();
+  await saveForm(ctx,{...ctx.data,beans},pending,i>=0?"Đã lưu thay đổi":"Đã lưu hạt",(i>=0?"Sửa hạt: ":"Thêm hạt: ")+name);
 });
 
 /* ================= boot ================= */
 (async()=>{
   try{ const c=await fetchJson("config.json"); if(c) CFG={...CFG,...c}; }catch(e){}
-  CFG.workerUrl=String(CFG.workerUrl||"").trim(); if(CFG.workerUrl&&!/^https?:\/\//i.test(CFG.workerUrl)) CFG.workerUrl="https://"+CFG.workerUrl;
+  CFG.workerUrl=String(CFG.workerUrl||"").trim(); if(CFG.workerUrl.startsWith("/"))CFG.workerUrl=location.origin+CFG.workerUrl; if(CFG.workerUrl&&!/^https?:\/\//i.test(CFG.workerUrl)) CFG.workerUrl="https://"+CFG.workerUrl;
   S.branch=CFG.branch||"main";
+  await ACC.init({baseUrl:CFG.workerUrl,legacyKeys:()=>KEYS,bookName:id=>(PROFILES.get(id)?.doc?.name)||(COMM.index?.profiles||[]).find(p=>p.id===id)?.name||"",onChange:event=>{
+    if(event?.claimed){delete KEYS[event.claimed]; saveKeys(); PROFILES.delete(event.claimed); history.replaceState(null,"",`#u/${event.claimed}`);}
+    if(!F||F.kind==="create"){render(); ensureData();}else renderNav();
+  }});
   let tok=null; try{ tok=localStorage.getItem(TOKEN_KEY); }catch(e){}
   if(tok){ try{ await connect(tok); }catch(e){ S.token=null; S.edit=false; if(e.status===401){ try{ localStorage.removeItem(TOKEN_KEY); }catch(_){} } } }
-  S.route=parseHash(); render(); ensureData();
+  S.route=parseHash(); S.routeHash=location.hash; render(); ensureData();
   if(!COMM.loaded&&S.route.name!=="community") loadIndex();
   if(S.route.name!=="owner") loadOwner();
 })();

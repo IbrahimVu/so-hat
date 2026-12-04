@@ -1,0 +1,23 @@
+.account-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:64px;align-items:start;padding-block:24px}
+.account-intro{position:sticky;top:24px;display:grid;gap:18px;padding-block:18px}
+.eyebrow{font-size:12px;letter-spacing:.12em;font-weight:600;color:var(--leaf)}
+.account-intro h1{font-size:clamp(36px,5vw,56px);letter-spacing:-.04em;line-height:1.07}
+.account-intro p{color:var(--muted);line-height:1.8;max-width:36ch}
+.account-content{display:grid;gap:20px;min-width:0}
+.account-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px;display:grid;gap:20px;min-width:0}
+.account-card h2{font-size:23px;letter-spacing:-.02em}
+.account-card p{margin:0}
+.account-card .field>label{font-size:14px;font-weight:600}
+.account-card .btn{min-height:46px;text-decoration:none}
+.account-card input{min-height:48px}
+.account-card a:not(.btn){color:var(--accent);text-underline-offset:3px}
+.account-links{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px}
+.account-error{padding:12px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-size:14px}
+.account-footnote{font-size:14px;color:var(--muted);margin:0}
+.password-field{display:flex;align-items:center;gap:6px;min-width:0}
+.password-field input{flex:1;min-width:0}
+.password-field .btn{flex:none;padding-inline:10px}
+.my-books{display:grid;gap:12px}
+.my-book{display:flex;justify-content:space-between;gap:12px;padding:16px;background:var(--sunk);border-radius:12px;text-decoration:none;color:var(--ink)!important;overflow-wrap:anywhere}
+#backup-code{font-family:var(--f-mono);font-size:14px}
+@media(max-width:720px){.account-page{grid-template-columns:minmax(0,1fr);gap:24px;padding-block:0}.account-intro{position:static;padding:0;gap:12px}.account-intro h1{font-size:38px}.account-intro p{max-width:unset}.account-card{padding:22px}.account-links{font-size:14px}}
