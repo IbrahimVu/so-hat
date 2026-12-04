@@ -4,10 +4,14 @@
    "id": "ivl0aq51lh",
    "name": "DucVM Test",
    "avatar": "",
-   "count": 0,
+   "count": 1,
    "createdAt": 1796371988096,
-   "updatedAt": 1796371988096,
-   "tags": {}
+   "updatedAt": 1796372038690,
+   "tags": {
+    "unit": {
+     "250g": 1
+    }
+   }
   },
   {
    "id": "b1yatm88xd",
