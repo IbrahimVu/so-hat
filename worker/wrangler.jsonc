@@ -1,0 +1,11 @@
+{
+  "name": "so-hat-api",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "REPO": "ibrahimvu/so-hat",
+    "BRANCH": "main",
+    "ALLOWED_ORIGIN": "https://ibrahimvu.github.io"
+  }
+}
