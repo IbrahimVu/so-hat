@@ -1,0 +1,20 @@
+{
+  "name": "so-hat-api",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "REPO": "ibrahimvu/so-hat",
+    "BRANCH": "main",
+    "ALLOWED_ORIGIN": "https://ibrahimvu.github.io"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "so-hat-auth",
+      "database_id": "e4aa8b81-f289-4399-828c-4ccd16e7f904"
+    }
+  ]
+}

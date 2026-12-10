@@ -1,0 +1,12 @@
+{
+  "name": "so-hat",
+  "private": true,
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "test": "node --test tests/worker.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs",
+    "test:runtime": "node --test tests/runtime.test.mjs",
+    "preview:demo": "node tests/preview-server.mjs"
+  },
+  "devDependencies": {"playwright": "1.62.1", "miniflare": "4.20260730.0"}
+}
