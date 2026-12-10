@@ -92,3 +92,7 @@ npm run preview:demo
 Máy chủ mẫu phục vụ cổng 3000. Tài khoản và sổ chỉ sống trong bộ nhớ của tiến trình; khởi động lại sẽ xoá dữ liệu mẫu. Không đưa máy chủ kiểm thử này vào triển khai production.
 
 Tham khảo nền tảng: [Node crypto trong Workers](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/), [D1 batch transactions](https://developers.cloudflare.com/d1/worker-api/d1-database/).
+
+## Worker production đã triển khai
+
+Ngày 10/12/2026 đã triển khai `worker.mjs` vào Worker `so-hat-api`, giữ nguyên các secret hiện có, bật `nodejs_compat` và gắn D1 `so-hat-auth` vào `DB`. `wrangler.jsonc` đã chứa binding database thực tế. Kiểm tra trực tiếp đạt cho đăng ký, đăng nhập, khôi phục mật khẩu, thu hồi phiên và quyền sở hữu; tài khoản kiểm thử được dọn, không tạo hoặc sửa sổ công khai.
